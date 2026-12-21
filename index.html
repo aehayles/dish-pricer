@@ -320,6 +320,24 @@ tr.pick{cursor:pointer}@media (hover:hover){tr.pick:hover td{background:var(--so
     <button class="btn" id="next" type="button">Next</button>
 </div></div>
 
+<div class="bk">
+  <div class="bk-in">
+    <div><b>Keep your dishes safe</b><small>Save a backup file to your phone, or load one back in.</small></div>
+    <div class="bk-btns">
+      <button type="button" class="btn ghost sm" id="backupBtn">Back up</button>
+      <button type="button" class="btn ghost sm" id="restoreBtn">Restore</button>
+      <input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden>
+    </div>
+  </div>
+</div>
+<style>
+.bk{padding:0 18px 40px}
+.bk-in{max-width:524px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
+.bk-in b{display:block;font-size:15px}.bk-in small{color:var(--muted);font-size:13.5px}
+.bk-btns{display:flex;gap:8px}
+.bk .btn.sm{min-height:42px;padding:0 16px}
+.undo.info button{display:none}
+</style>
 <script>
 const U={lb:["w",453.592],oz:["w",28.3495],g:["w",1],kg:["w",1000],
 cup:["v",236.588],tbsp:["v",14.7868],tsp:["v",4.92892],"fl oz":["v",29.5735],qt:["v",946.353],gal:["v",3785.41],ml:["v",1],l:["v",1000],
@@ -330,7 +348,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const $=id=>document.getElementById(id);
 const money=(n,d=2)=>(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
-let uid=100;const nid=()=>"i"+(++uid);
+let uid=0;const nid=()=>"i"+Date.now().toString(36)+(++uid)+Math.random().toString(36).slice(2,6);
 const blankIng=()=>({id:nid(),name:"",bq:null,bu:"lb",price:null,uq:null,uu:"lb"});
 const STEPS=["Your dish","Ingredients","Your time","Your price"];
 
@@ -483,12 +501,46 @@ document.addEventListener("input",e=>{
   update();
 });
 document.addEventListener("change",e=>{
+  if(e.target.id==="restoreFile"&&e.target.files[0]){restore(e.target.files[0]);return}
   if(e.target.id==="full"){cur().full=e.target.checked;update()}
   if(e.target.id==="dishSel"){openId=null;
     if(e.target.value==="__example"){const ex=sample().dishes[0];ex.id="d"+Date.now();S.dishes.unshift(ex);S.active=ex.id;S.step=0}
     else S.active=e.target.value;
     renderAll()}
 });
+function toast(msg){const u=$("undo");$("undoTxt").textContent=msg;u.classList.add("info");u.hidden=false;lastDel=null;clearTimeout(undoT);undoT=setTimeout(()=>{u.hidden=true},6000);u.scrollIntoView({block:"nearest"})}
+async function backup(){
+  const data={app:"dish-pricer",version:2,saved:new Date().toISOString(),dishes:S.dishes};
+  const name=`dish-prices-backup-${new Date().toLocaleDateString("en-CA")}.json`;
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"});
+  try{
+    const file=new File([blob],name,{type:"application/json"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Dish prices backup"});toast("Backup ready. Save it to Files or send it to yourself.");return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast(`Saved ${name} to your downloads.`)}
+  catch(e){toast("This browser blocked the backup. Try opening the app in Safari or Chrome.")}
+}
+function restore(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result), list=Array.isArray(data)?data:data.dishes;
+      if(!Array.isArray(list)||!list.length||!list.every(d=>d&&Array.isArray(d.ings)))throw 0;
+      let added=0,updated=0;
+      for(const d of list){
+        d.ings=d.ings.filter(i=>!isBlank(i)).map(i=>({...i,id:i.id||nid()}));
+        if(![20,30,40].includes(d.margin))d.margin=30;
+        const k=S.dishes.findIndex(x=>x.id===d.id);
+        if(k>=0){S.dishes[k]=d;updated++}else{S.dishes.push(d);added++}
+      }
+      S.dishes=S.dishes.filter(x=>x.name||x.ings.length||list.some(d=>d.id===x.id));
+      if(!S.dishes.length)S.dishes.push(blankDish());
+      S.active=list[0].id; S.step=0; openId=null; renderAll();
+      toast(`Restored ${list.length} ${list.length===1?"dish":"dishes"}${updated?` (${updated} updated)`:""}.`);
+    }catch(e){toast("That file isn't a dish backup. Pick the file made with Back up.")}
+  };
+  r.readAsText(file);
+}
 function closeEd(){const d=cur();d.ings=d.ings.filter(x=>!(x.id===openId&&isBlank(x)));openId=null}
 function go(k){closeEd();renderIngs();S.step=Math.max(0,Math.min(3,k));renderSteps();update();window.scrollTo({top:0})}
 document.addEventListener("click",e=>{
@@ -499,6 +551,8 @@ document.addEventListener("click",e=>{
   if(t.dataset.step!==undefined){go(+t.dataset.step);return}
   if(t.id==="next"){go(S.step+1);return}
   if(t.id==="back"||t.id==="back2"){go(S.step-1);return}
+  if(t.id==="backupBtn"){backup();return}
+  if(t.id==="restoreBtn"){$("restoreFile").value="";$("restoreFile").click();return}
   if(t.id==="newDish"){openId=null;const n=blankDish(d.rate);S.dishes.push(n);S.active=n.id;S.step=0;renderAll();$("name").focus();return}
   if(t.id==="startOwn"){openId=null;const n=blankDish(d.rate);S.dishes.push(n);S.active=n.id;S.step=0;renderAll();$("name").focus();return}
   if(t.dataset.rm){d.ings=d.ings.filter(x=>x.id!==t.dataset.rm);openId=null;renderIngs();update();return}
@@ -512,7 +566,7 @@ document.addEventListener("click",e=>{
     if(!S.dishes.length){filler=blankDish(d.rate);S.dishes.push(filler)}
     S.active=S.dishes[Math.min(idx,S.dishes.length-1)].id; S.step=0; openId=null;
     lastDel={dish:d,idx,filler};
-    $("undoTxt").textContent=`Deleted "${d.name||"New dish"}"`; $("undo").hidden=false;
+    $("undoTxt").textContent=`Deleted "${d.name||"New dish"}"`; $("undo").classList.remove("info"); $("undo").hidden=false;
     clearTimeout(undoT); undoT=setTimeout(()=>{$("undo").hidden=true;lastDel=null},8000);
     renderAll();return}
   if(t.id==="undoBtn"&&lastDel){
