@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dish price calculator</title>
+<meta name="claude:search" content="A clean, friendly calculator for home bakers, cooks and caterers who sell food. Four guided screens: name the dish, list ingredients with what you paid, say how long it takes, then see the price to charge per serving and what an order earns you. Soft rose accent on warm white, rounded cards, one question at a time. Also called a recipe costing or menu pricing helper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* layout idea: one calm column, one question per screen, white cards on pale grey; black type, lime green highlights */
+:root{
+  --bg:#F5F6F1; --surface:#FFFFFF; --field:#F1F2EC; --ink:#111210; --muted:#6E7266; --line:#E4E6DD;
+  --lime:#C6F135; --lime-soft:#F0FAD0; --accent:#3E6A00; --accent-ink:#111210; --soft:#F0FAD0;
+  --good:#2F6B00; --good-bg:#EAF7CF; --warn:#8A5300; --warn-bg:#FFF2D9; --bad:#B3261E; --bad-bg:#FDECEA;
+  --c-ing:#111210; --c-time:#6E7266; --c-pack:#B5B9AC; --c-fee:#D9DCD2; --c-keep:#A9D61C;
+  --head:"Plus Jakarta Sans",system-ui,sans-serif; --body:"Plus Jakarta Sans",system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(17,18,16,.04),0 4px 14px rgba(17,18,16,.05);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+body{padding-bottom:0}
+h1,h2{font-family:var(--head);font-weight:800;margin:0;text-wrap:balance;letter-spacing:-.5px}
+button,input,select{font:inherit;color:inherit}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,select,input,summary,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,select{font-size:max(16px,1em)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+@media (max-width:360px){.wrap{padding:14px 12px 0}.foot{padding-left:12px!important;padding-right:12px!important}.opt{padding:12px 10px;gap:10px}.thead,.row{padding:0 10px;gap:6px}.eq .blk b{font-size:19px}h1{font-size:25px!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:18px 18px 0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.top svg{width:28px;height:28px;flex:none}
+.dishsel{flex:1;min-width:0;border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:12px;padding:10px 12px;font-weight:700;min-height:44px}
+.trash{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.trash svg{width:20px;height:20px}
+.trash.plus{background:var(--lime);color:var(--ink)}
+.top{flex-wrap:nowrap}
+@media (hover:hover){.trash:hover{color:var(--bad);background:var(--bad-bg)}}
+.undo{display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;margin:-6px 0 16px;font-weight:600;font-size:15px}
+.undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo button{border:0;background:var(--lime);color:var(--ink);font-weight:800;border-radius:9px;padding:7px 14px;cursor:pointer}
+.newbtn{border:0;background:none;color:var(--accent);font-weight:800;cursor:pointer;padding:10px 4px;white-space:nowrap}
+.prog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.prog button{border:0;padding:0;height:5px;border-radius:3px;background:var(--line);cursor:pointer}
+.prog button.on{background:var(--ink)}
+.stepname{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);font-weight:700;margin:10px 0 22px}
+.sofar{background:var(--surface);box-shadow:var(--shadow);border-radius:999px;padding:5px 12px;color:var(--ink);white-space:nowrap}
+.sofar b{font-weight:800}
+.screen h1{font-size:29px;line-height:1.15;margin-bottom:6px}
+.lead{color:var(--muted);margin:0 0 18px}
+.tip{background:var(--soft);border-radius:14px;padding:13px 15px;font-size:15px;margin-bottom:22px}
+.tip b{color:var(--ink)}
+.ex{display:flex;gap:10px;align-items:center;font-size:14.5px;color:var(--muted);margin-bottom:16px}
+.ex button{border:0;background:none;color:var(--accent);font-weight:800;cursor:pointer;padding:4px 0;white-space:nowrap}
+label.q{display:block;font-weight:800;margin:20px 0 6px}
+label.q small{display:block;font-weight:600;color:var(--muted);font-size:14px}
+input[type=number],input[type=text],select{width:100%;border:1.5px solid transparent;background:var(--field);border-radius:12px;padding:11px 13px;min-height:50px;transition:border-color .15s,background .15s}
+input:focus,select:focus{border-color:var(--ink);background:var(--surface);outline:none}
+input::placeholder{color:var(--muted);opacity:.7}
+.name-in{font-family:var(--head);font-size:22px;font-weight:700}
+.with{position:relative}.with>span{position:absolute;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-weight:700}
+.with.l>span{left:14px}.with.l input{padding-left:28px}
+.with.r>span{right:14px}.with.r input{padding-right:64px}
+.list{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.thead,.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.25fr) minmax(0,1fr) 58px;gap:8px;align-items:center;padding:0 14px}
+.thead{font-size:11.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);background:var(--field);min-height:36px;border-bottom:1px solid var(--line)}
+.thead span:last-child,.row .c4{text-align:right}
+.row{width:100%;border:0;background:none;text-align:left;cursor:pointer;border-bottom:1px solid var(--line);min-height:48px;font-size:14.5px}
+.row span{display:block;min-width:0;line-height:1.25;padding:8px 0;overflow-wrap:anywhere}
+.row .c2 small{display:block;font-size:12.5px}
+.row .c1{font-weight:700}.row .c2,.row .c3{color:var(--muted)}.row .c4{font-weight:800;font-variant-numeric:tabular-nums}
+.row .todo{grid-column:span 2}
+@media (hover:hover){.row:hover{background:var(--bg)}}
+.rn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.rn b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rn small{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.todo{color:var(--warn);font-style:normal;font-weight:700}
+.chev{color:var(--muted);font-size:20px;flex:none}
+.addrow{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:15px 14px;color:var(--accent);font-weight:800;cursor:pointer;text-align:left}
+@media (hover:hover){.addrow:hover{background:var(--lime-soft)}}
+.ed-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.btn.sm{min-height:42px;padding:0 20px;border-radius:12px}
+.eqcost{display:flex;align-items:center;justify-content:flex-end;font-family:var(--head);font-weight:800;font-size:18px;color:var(--ink)}
+.ing{background:var(--lime-soft);padding:14px 14px 14px;border-bottom:1px solid var(--line)}
+.ing .nm{font-weight:800;background:var(--surface)}
+.ing .cells input,.ing .cells select{background:var(--surface)}
+.ing-head{display:flex;align-items:center;gap:6px}
+.ing-head input{font-weight:800;background:transparent;padding:6px 4px;min-height:40px}
+.ing-head input:focus{background:var(--field)}
+.cost{flex:none;font-family:var(--head);font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.x{flex:none;width:32px;height:32px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;border-radius:50%}
+@media (hover:hover){.x:hover{color:var(--bad);background:var(--bad-bg)}}
+.lab{display:block;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:10px 0 5px}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cells input,.cells select{min-height:46px;padding:9px 10px}
+.cells select{padding:9px 6px}
+.money{position:relative}.money b{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:700;pointer-events:none}
+.money input{padding-left:22px}
+.hint{margin-top:10px;background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;display:grid;grid-template-columns:1fr 84px;gap:10px;align-items:center}
+.hint input{min-height:42px;background:var(--surface)}
+.hint.solo{grid-template-columns:1fr}
+.tot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 16px;font-weight:800;background:var(--ink);color:#fff;border-radius:14px}
+.tot b{font-family:var(--head);font-size:20px;color:var(--lime)}
+.card{background:var(--surface);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{font-size:19px;margin-bottom:4px}
+.card .sub{color:var(--muted);font-size:15px;margin:0 0 14px}
+.price{text-align:center;padding:28px 20px 24px;background:var(--ink);color:#fff}
+.price .lbl{color:#A9AD9F;font-weight:700;font-size:15px}
+.price .p{font-family:var(--head);font-size:64px;font-weight:700;line-height:1.05;color:var(--lime);margin:6px 0 4px;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.price .p small{font-size:18px;color:#A9AD9F;letter-spacing:0;font-weight:700}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.tile{background:#24261F;border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile span{font-size:13px;font-weight:700;color:#C9CCBF}
+.tile b{font-size:26px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;line-height:1.15}
+.tile small{font-size:11.5px;color:#9A9E91}
+.tile.keep{background:var(--lime)}.tile.keep span,.tile.keep small{color:#33420A}.tile.keep b{color:var(--ink)}
+.tile.lose{background:#5A1E1A}.tile.lose b{color:#FFB4AC}
+.price .why{color:#D3D6CB;font-size:15px}
+.slide-top{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
+.slide-top b{font-family:var(--head);font-size:22px;background:var(--lime);color:var(--ink);border-radius:999px;padding:2px 12px}
+.slider{width:100%;accent-color:var(--ink);height:40px}
+.small{font-size:14px;color:var(--muted)}
+.msg{margin-top:14px;font-weight:700;font-size:15px;border-radius:12px;padding:11px 13px}
+.msg.good{color:var(--good);background:var(--good-bg)}.msg.warn{color:var(--warn);background:var(--warn-bg)}.msg.bad{color:var(--bad);background:var(--bad-bg)}
+.stack{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--line);gap:2px;margin:4px 0 14px}
+.stack i{display:block;height:100%}
+.rl{display:flex;align-items:flex-start;gap:10px;padding:9px 0}
+.rl em{width:10px;height:10px;border-radius:50%;flex:none;margin-top:7px}
+.rl .t{flex:1;min-width:0}.rl .t small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+.rl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rl.rsub{border-top:1.5px dashed var(--line);margin-top:4px;padding-top:12px;font-weight:800}
+.rl.rsub small{font-weight:500}
+.rl.rsub em,.rl.rtot em{visibility:hidden}
+.rl.rtot{border-top:2px solid var(--ink);margin-top:6px;padding-top:12px;font-weight:800;font-size:18px}
+.rl.rtot b{background:var(--lime);border-radius:8px;padding:2px 10px;font-size:20px}
+.rnote{font-size:13.5px;color:var(--muted);margin-top:6px}
+.leg div{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:16px}
+.leg em{width:10px;height:10px;border-radius:50%;flex:none}
+.leg b{margin-left:auto;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}.kv span{color:var(--muted)}.kv b{font-variant-numeric:tabular-nums}
+.kv.hl{background:var(--lime-soft);border-radius:12px;padding:12px;border-bottom:0;margin:4px -12px}
+.kv.hl span{color:var(--ink);font-weight:800}.kv.hl b{font-family:var(--head);font-size:24px;color:var(--ink)}
+details summary{cursor:pointer;color:var(--accent);font-weight:800;padding:4px 0;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:" +"}details[open] summary::after{content:" –"}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+th{font-weight:700;color:var(--muted);text-align:right;padding:6px 3px;font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:10px 3px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+tr.pick{cursor:pointer}@media (hover:hover){tr.pick:hover td{background:var(--soft)}}td.neg{color:var(--bad)}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--ink);flex:none;margin:1px 0 0}
+.endrow{display:flex;justify-content:space-between;align-items:center;margin:8px 4px 28px}
+.link{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14.5px;font-weight:700;padding:8px 0}
+.link.arm{color:var(--bad)}
+.foot{padding:20px 18px 40px}
+.foot .in{max-width:524px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.foot .btn{flex:1}
+.foot .btn.ghost{flex:0 0 auto}
+.live{flex:1;min-width:0;text-align:center;line-height:1.15}
+.live span{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.live b{font-family:var(--head);font-size:22px}
+.btn{border:0;border-radius:14px;min-height:50px;padding:0 24px;font-weight:800;cursor:pointer;background:var(--lime);color:var(--ink)}
+@media (hover:hover){.btn:hover{filter:brightness(.96)}}
+.btn.ghost{background:var(--field);color:var(--ink)}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 16h16l-2.3 11a2 2 0 0 1-2 1.6h-7.4a2 2 0 0 1-2-1.6z" fill="#111210"/><path d="M6 16.5C6 11 10.4 7.5 16 7.5S26 11 26 16.5z" fill="#C6F135"/><circle cx="16" cy="5.2" r="2.4" fill="#111210"/></svg>
+    <select class="dishsel" id="dishSel" aria-label="Choose a dish"></select>
+    <button class="trash" id="del" type="button" aria-label="Delete this dish" title="Delete this dish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="trash plus" id="newDish" type="button" aria-label="New dish" title="New dish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="undo" id="undo" role="status" hidden><span id="undoTxt"></span><button id="undoBtn" type="button">Undo</button></div>
+  <div class="prog" id="prog" aria-label="Steps"></div>
+  <div class="stepname"><span id="stepname"></span><span class="sofar" id="sofar"><b id="liveP">$0.00</b> so far</span></div>
+
+  <section class="screen" id="s0">
+    <div class="ex" id="ex" hidden><span>This is an example dish, so you can see how it works.</span><button id="startOwn" type="button">Start my own</button></div>
+    <h1>What are you making?</h1>
+    <p class="lead">Three quick questions, then you'll get a price for each serving that covers your ingredients and your time.</p>
+    <label class="q" for="name">Dish name</label>
+    <input class="name-in" id="name" type="text" placeholder="e.g. Lemon cupcakes" autocomplete="off">
+    <label class="q" for="portions">How many servings does one batch make?<small>One slice, cupcake, plate or container you'd sell.</small></label>
+    <input id="portions" data-k="portions" type="number" inputmode="decimal" min="1" step="any">
+  </section>
+
+  <section class="screen" id="s1" hidden>
+    <h1>What goes in it?</h1>
+    <p class="lead">Add each ingredient in one batch. Your receipt or the price tag has what you need.</p>
+    <div class="tip">Tap <b>+ Add ingredient</b>, then fill in what you paid and how much the recipe uses. <b>Example:</b> paid $14 for 25 lb of flour, recipe uses 2 cups. Tap a row to change it.</div>
+    <div class="list" id="ings"></div>
+    <div class="tot"><span>Total for one batch</span><b id="ingTot">$0.00</b></div>
+      </section>
+
+  <section class="screen" id="s2" hidden>
+    <h1>Your time</h1>
+    <p class="lead">Your time is a real cost. Counting it is how the price pays you, not just the groceries.</p>
+    <label class="q" for="hours">How long does one batch take?<small>Shopping, prep, baking or cooking, and cleanup.</small></label>
+    <div class="with r"><input id="hours" data-k="hours" type="number" inputmode="decimal" min="0" step="any"><span>hours</span></div>
+    <label class="q" for="rate">What should an hour of your time pay?</label>
+    <div class="with l"><span>$</span><input id="rate" data-k="rate" type="number" inputmode="decimal" min="0" step="any"></div>
+    <label class="q" for="pkg">Packaging per serving<small>Box, bag, label or container. Enter 0 if none.</small></label>
+    <div class="with l"><span>$</span><input id="pkg" data-k="pkg" type="number" inputmode="decimal" min="0" step="any"></div>
+  </section>
+
+  <section class="screen" id="s3" hidden>
+    <style>
+    .hero{background:var(--ink);color:#fff;border-radius:22px;padding:24px 18px 18px;text-align:center;margin-bottom:22px}
+    .hero .lbl{color:#B9BDB0;font-weight:700;font-size:15px}
+    .hero .big{font-size:clamp(46px,15vw,60px);font-weight:800;color:var(--lime);line-height:1.05;letter-spacing:-1.5px;margin:4px 0 16px;font-variant-numeric:tabular-nums}
+    .eq{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+    .eq .op{font-size:22px;font-weight:800;color:#8E9284}
+    .blk{border-radius:14px;padding:11px 8px;background:#262821}
+    .blk span{display:block;font-size:12.5px;font-weight:700;color:#C3C6B9}
+    .blk b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+    .blk.pr{background:var(--lime);color:var(--ink)}.blk.pr span{color:#3A4A0C}
+    .blk.loss{background:#5A1E1A}.blk.loss b{color:#FFB4AC}
+    .hero .fine{font-size:13.5px;color:#B9BDB0;margin-top:12px}
+    .sec{margin:0 0 22px}
+    .sec h2{font-size:19px;margin-bottom:2px}
+    .sec .sub{color:var(--muted);font-size:14.5px;margin:0 0 10px}
+    .opts{display:grid;gap:8px}
+    .opt{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;border:2px solid transparent;background:var(--surface);box-shadow:var(--shadow);border-radius:16px;padding:12px 14px;cursor:pointer}
+    .opt .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+    .opt[aria-pressed="true"]{border-color:var(--ink)}
+    .opt[aria-pressed="true"] .dot{border-color:var(--ink);background:var(--ink)}
+    .opt[aria-pressed="true"] .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime)}
+    .opt .nm{font-weight:800}.opt .nm small{display:block;font-weight:600;color:var(--muted);font-size:13.5px}
+    .opt .pp{text-align:right;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+    .opt .pp small{display:block;font-size:13px;font-weight:700;color:var(--good);white-space:nowrap}
+    .opt .pp{white-space:nowrap}
+    .opt .tag{background:var(--lime);border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:2px}
+    .own{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(96px,130px);gap:12px;align-items:center;background:var(--surface);box-shadow:var(--shadow);border:2px solid transparent;border-radius:16px;padding:10px 14px}
+    .own.on{border-color:var(--ink)}
+    .own .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+    .own.on .dot{border-color:var(--ink);background:var(--ink)}
+    .own.on .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime)}
+    .own .nm{font-weight:800}
+    .own input{min-height:44px}
+    .cost-lines{background:var(--surface);box-shadow:var(--shadow);border-radius:16px;padding:6px 16px;margin-top:10px}
+    .cl{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .cl:last-child{border-bottom:0}
+    .cl.t{font-weight:800}
+    .cl span small{display:block;color:var(--muted);font-size:13px}
+    .cl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+    .sizes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .sizes button{border:0;background:var(--surface);box-shadow:var(--shadow);border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer}
+    .sizes button[aria-pressed="true"]{background:var(--ink);color:var(--lime)}
+    .home{background:var(--lime);border-radius:16px;padding:14px 16px;margin-top:4px}
+    .home .row1{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
+    .home .row1 b{font-size:28px;font-variant-numeric:tabular-nums}
+    .home small{display:block;color:#3A4A0C;font-weight:600;font-size:14px}
+    .home.neg{background:var(--bad-bg)}.home.neg .row1 b{color:var(--bad)}
+    </style>
+
+    <div class="hero">
+      <div class="lbl" id="hLbl">Sell each serving for</div>
+      <div class="big" id="sugg">$0.00</div>
+      <div class="eq">
+        <div class="blk"><span>Costs you</span><b id="hCost">$0</b></div>
+        <div class="op">+</div>
+        <div class="blk pr" id="hProfBox"><span id="hProfLbl">Your profit</span><b id="hProf">$0</b></div>
+      </div>
+      <div class="fine" id="hFine"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Pick your price</h2>
+      <p class="sub">Higher price, more profit. Tap one.</p>
+      <div class="opts" id="opts"></div>
+      <div class="own" id="ownBox" style="margin-top:8px"><span class="dot" aria-hidden="true"></span><label class="nm" for="custom">My own price</label>
+        <div class="with l"><span>$</span><input id="custom" data-k="custom" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></div></div>
+    </div>
+
+    <div class="sec">
+      <h2>What's in the cost</h2>
+      <p class="sub">For one serving. Your pay is counted here, so profit is extra.</p>
+      <div class="cost-lines" id="costLines"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Got an order?</h2>
+      <p class="sub">Pick or type how many servings.</p>
+      <div class="sizes" id="sizes"></div>
+      <input id="qty" data-k="qty" type="number" inputmode="numeric" min="1" step="1" aria-label="Servings ordered">
+      <div class="cost-lines" id="ordLines"></div>
+      <div class="home" id="homeBox"><div class="row1"><span>You take home</span><b id="oHome">$0</b></div><small id="oHomeNote"></small></div>
+      <p class="small" id="fullNote" style="margin:8px 2px 0"></p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>More options</summary>
+        <label class="q" for="extra">Waste and small extras<small>Oil, salt, gas, a little spoilage. Added to ingredients.</small></label>
+        <div class="with r"><input id="extra" data-k="extra" type="number" inputmode="decimal" min="0" step="any"><span>%</span></div>
+        <label class="q" for="fees">Card or app fees<small>What Square, Venmo or a delivery app keeps. 0 for cash.</small></label>
+        <div class="with r"><input id="fees" data-k="fees" type="number" inputmode="decimal" min="0" max="25" step="any"><span>%</span></div>
+        <label class="q" for="disc">Discount on big orders</label>
+        <div class="with r"><input id="disc" data-k="disc" type="number" inputmode="decimal" min="0" max="90" step="any"><span>%</span></div>
+        <label class="check"><input id="full" type="checkbox"><span>I always bake or cook a full batch, so leftovers still cost me</span></label>
+      </details>
+    </div>
+    <div class="endrow"><button class="link" id="back2" type="button">&larr; Back</button></div>
+  </section>
+</div>
+
+<div class="foot" id="foot"><div class="in">
+  <button class="btn ghost" id="back" type="button">Back</button>
+    <button class="btn" id="next" type="button">Next</button>
+</div></div>
+
+<script>
+const U={lb:["w",453.592],oz:["w",28.3495],g:["w",1],kg:["w",1000],
+cup:["v",236.588],tbsp:["v",14.7868],tsp:["v",4.92892],"fl oz":["v",29.5735],qt:["v",946.353],gal:["v",3785.41],ml:["v",1],l:["v",1000],
+each:["c",1],dozen:["c",12]};
+const GROUPS=[["Weight",["lb","oz","g","kg"]],["Volume",["cup","tbsp","tsp","fl oz","qt","gal","ml","l"]],["Count",["each","dozen"]]];
+const unitOpts=sel=>GROUPS.map(([g,us])=>`<optgroup label="${g}">${us.map(u=>`<option${u===sel?" selected":""}>${u}</option>`).join("")}</optgroup>`).join("");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id);
+const money=(n,d=2)=>(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
+let uid=100;const nid=()=>"i"+(++uid);
+const blankIng=()=>({id:nid(),name:"",bq:null,bu:"lb",price:null,uq:null,uu:"lb"});
+const STEPS=["Your dish","Ingredients","Your time","Your price"];
+
+function sample(){return {step:0,dishes:[{id:"d1",example:true,sample:true,name:"Chicken pot pie",portions:8,hours:2.5,rate:30,pkg:0.4,extra:10,fees:3,margin:30,custom:null,qty:24,disc:0,full:true,
+ings:[
+{id:nid(),name:"Chicken breast",bq:10,bu:"lb",price:32,uq:2.5,uu:"lb"},
+{id:nid(),name:"Flour",bq:25,bu:"lb",price:14,uq:0.5,uu:"cup",ratio:3.8},
+{id:nid(),name:"Butter",bq:1,bu:"lb",price:5.5,uq:4,uu:"tbsp",ratio:32},
+{id:nid(),name:"Heavy cream",bq:32,bu:"fl oz",price:5.2,uq:1,uu:"cup"},
+{id:nid(),name:"Onions",bq:3,bu:"lb",price:3.9,uq:1,uu:"lb"},
+{id:nid(),name:"Frozen peas",bq:16,bu:"oz",price:2.4,uq:8,uu:"oz"},
+{id:nid(),name:"Chicken stock",bq:32,bu:"fl oz",price:3.1,uq:2,uu:"cup"},
+{id:nid(),name:"Pie crust",bq:2,bu:"each",price:5,uq:2,uu:"each"}]}],active:"d1"}}
+function blankDish(rate){return {id:"d"+Date.now(),name:"",portions:8,hours:2,rate:rate||30,pkg:0.25,extra:10,fees:3,margin:30,custom:null,qty:24,disc:0,full:true,ings:[]}}
+
+let S=null;
+const cur=()=>S.dishes.find(d=>d.id===S.active)||S.dishes[0];
+
+function needOf(i){const b=U[i.bu][0],u=U[i.uu][0];if(b===u)return null;return(b!=="c"&&u!=="c")?"ratio":"mismatch"}
+function ingCost(i){
+  if(!(i.bq>0)||i.price===null||!(i.price>=0)||i.uq===null||!(i.uq>=0)) return null;
+  const b=U[i.bu],u=U[i.uu],need=needOf(i);
+  if(!need) return i.price*(i.uq*u[1])/(i.bq*b[1]);
+  if(need==="ratio"&&i.ratio>0) return i.price/i.bq*i.uq/i.ratio;
+  return null;
+}
+function calc(d){
+  const ing=d.ings.reduce((s,i)=>s+(ingCost(i)||0),0);
+  const portions=d.portions>0?d.portions:1, fees=(d.fees||0)/100, margin=(d.margin||0)/100;
+  const extra=ing*(d.extra||0)/100, labor=(d.hours||0)*(d.rate||0), pack=(d.pkg||0)*portions;
+  const costBatch=ing+extra+labor+pack, cp=costBatch/portions;
+  const den=1-margin-fees, raw=den>0.02?cp/den:cp;
+  const sugg=Math.ceil(raw*4-1e-9)/4;
+  const price=d.custom>0?d.custom:sugg;
+  const keepP=price*(1-fees)-cp;
+  return {ing,costBatch,cp,sugg,price,keepP,keepPct:price>0?keepP/price:0,portions,fees,
+    parts:{ing:(ing+extra)/portions,time:labor/portions,pack:pack/portions,fee:price*fees,keep:keepP}};
+}
+function order(d,c,q){
+  const batches=d.full?Math.ceil(q/c.portions-1e-9):q/c.portions;
+  const rev=q*c.price*(1-(d.disc||0)/100), cost=batches*c.costBatch, fee=rev*c.fees, keep=rev-cost-fee, hrs=batches*(d.hours||0);
+  return {batches,rev,cost:cost+fee,keep,hrs,hourly:hrs>0?(d.rate||0)+keep/hrs:null,made:batches*c.portions};
+}
+
+/* ---------- render ---------- */
+const fmt=n=>String(Math.round(n*100)/100);
+const m2=n=>Number.isInteger(n)?"$"+n:money(n);
+let openId=null, lastDel=null, undoT;
+function summary(i){const p=[];if(i.price!==null&&i.bq>0)p.push(`${money(i.price)} for ${fmt(i.bq)} ${i.bu}`);if(i.uq!==null)p.push(`uses ${fmt(i.uq)} ${i.uu}`);return p.join(" · ")}
+function ingHTML(i){
+  const c=ingCost(i);
+  if(i.id!==openId){
+    const nm=`<span class="c1">${esc(i.name)||"Unnamed"}</span>`;
+    if(c===null) return `<button type="button" class="row" data-open="${i.id}">${nm}<em class="todo">Tap to finish</em><span class="c4"></span></button>`;
+    return `<button type="button" class="row" data-open="${i.id}">${nm}<span class="c2">${m2(i.price)}<small>for ${fmt(i.bq)} ${esc(i.bu)}</small></span><span class="c3">${fmt(i.uq)} ${esc(i.uu)}</span><span class="c4">${money(c)}</span></button>`;
+  }
+  const need=needOf(i); let hint="";
+  if(need==="ratio") hint=`<div class="hint"><span>You bought it by the ${esc(i.bu)} but measure in ${esc(i.uu)}. How many ${esc(i.uu)} are in 1 ${esc(i.bu)}, roughly?</span><input type="number" inputmode="decimal" min="0" step="any" data-f="ratio" aria-label="${esc(i.uu)} in 1 ${esc(i.bu)}" value="${i.ratio??""}"></div>`;
+  if(need==="mismatch") hint=`<div class="hint solo">${esc(i.bu)} and ${esc(i.uu)} can't be compared. Pick the same kind of unit for both.</div>`;
+  return `<div class="ing" data-id="${i.id}">
+    <input type="text" class="nm" data-f="name" placeholder="Ingredient name" aria-label="Ingredient name" value="${esc(i.name)}">
+    <span class="lab">I paid</span>
+    <div class="cells"><div class="money"><b>$</b><input type="number" inputmode="decimal" min="0" step="any" data-f="price" aria-label="Price paid" placeholder="price" value="${i.price??""}"></div>
+      <input type="number" inputmode="decimal" min="0" step="any" data-f="bq" aria-label="Pack size" placeholder="for" value="${i.bq??""}">
+      <select data-f="bu" aria-label="Pack unit">${unitOpts(i.bu)}</select></div>
+    <span class="lab">Recipe uses</span>
+    <div class="cells"><input type="number" inputmode="decimal" min="0" step="any" data-f="uq" aria-label="Amount used" placeholder="amount" value="${i.uq??""}">
+      <select data-f="uu" aria-label="Unit used">${unitOpts(i.uu)}</select><span class="eqcost" data-cost>${c===null?"":"= "+money(c)}</span></div>
+    ${hint}
+    <div class="ed-foot"><button class="link" type="button" data-rm="${i.id}">Remove</button><button class="btn sm" type="button" data-done>Done</button></div>
+  </div>`;
+}
+const isBlank=i=>!i.name&&i.bq===null&&i.price===null&&i.uq===null;
+function renderIngs(){$("ings").innerHTML=`<div class="thead" aria-hidden="true"><span>Item</span><span>Paid</span><span>Uses</span><span>Cost</span></div>`+cur().ings.map(ingHTML).join("")+`<button type="button" class="addrow" id="addIng">+ Add ingredient</button>`}
+function renderDishSel(){
+  $("dishSel").innerHTML=S.dishes.map(d=>`<option value="${d.id}"${d.id===S.active?" selected":""}>${esc(d.name||"New dish")}${d.sample?" (example)":""}</option>`).join("")
+    +(S.dishes.some(d=>d.sample)?"":`<option value="__example">+ Bring back the example dish</option>`);
+}
+function renderSteps(){
+  $("prog").innerHTML=STEPS.map((t,k)=>`<button type="button" data-step="${k}" class="${k<=S.step?"on":""}" aria-label="Go to ${t}" ${k===S.step?'aria-current="step"':""}></button>`).join("");
+  $("stepname").textContent=`${S.step+1} of 4 · ${STEPS[S.step]}`;
+  for(let k=0;k<4;k++)$("s"+k).hidden=k!==S.step;
+  $("foot").hidden=S.step===3; $("sofar").hidden=S.step===3;
+    $("back").hidden=S.step===0;
+  $("next").textContent=S.step===2?"See my price":"Next";
+}
+function renderAll(){
+  const d=cur();
+  renderDishSel(); renderSteps(); renderIngs();
+  $("name").value=d.name;
+  for(const el of document.querySelectorAll("[data-k]")){el.value=d[el.dataset.k]??""}
+  $("full").checked=!!d.full; $("ex").hidden=!d.example;
+  update();
+}
+function update(){
+  const d=cur(), c=calc(d), q=d.qty>0?d.qty:0, o=order(d,c,q);
+  const ed=$("ings").querySelector(".ing");
+  if(ed){const i=d.ings.find(x=>x.id===ed.dataset.id);if(i){const cc=ingCost(i);ed.querySelector("[data-cost]").textContent=cc===null?"":"= "+money(cc)}}
+  $("ingTot").textContent=money(c.ing);
+  const OPTS=[[20,"Friendly","Easy yes for customers"],[30,"Recommended","Fair profit for your work"],[40,"Premium","For special or custom orders"]];
+  const priceAt=m=>{const den=1-m/100-c.fees;return Math.ceil((den>0.02?c.cp/den:c.cp)*4-1e-9)/4};
+  const rr=n=>Math.round(n*100)/100; const profAt=p=>rr(p-rr(rr(c.parts.ing)+rr(c.parts.time)+rr(c.parts.pack)+rr(p*c.fees)));
+  $("opts").innerHTML=OPTS.map(([m,n,t])=>{const p=priceAt(m),on=!(d.custom>0)&&d.margin===m;
+    return `<button type="button" class="opt" data-m="${m}" aria-pressed="${on}"><span class="dot"></span><span class="nm">${n}<small>${t}</small></span><span class="pp">${money(p)}<small>+${money(profAt(p))} profit</small></span></button>`}).join("");
+  $("ownBox").classList.toggle("on",d.custom>0);
+  const r2=n=>Math.round(n*100)/100;
+  const pIng=r2(c.parts.ing), pTime=r2(c.parts.time), pPack=r2(c.parts.pack), pFee=r2(c.parts.fee);
+  const pCost=r2(pIng+pTime+pPack+pFee), pProf=r2(c.price-pCost);
+  $("sugg").textContent=money(c.price);
+  $("hLbl").textContent=d.custom>0?"Your price, per serving":"Sell each serving for";
+  $("hCost").textContent=money(pCost); $("hProf").textContent=money(Math.abs(pProf));
+  $("hProfLbl").textContent=pProf>=0?"Your profit":"You lose";
+  $("hProfBox").className="blk "+(pProf>=0?"pr":"loss");
+  $("hFine").textContent=pProf>=0?`Your ${money(d.rate||0,0)}/hr pay is already in the cost.`:"This price doesn't cover your costs. Pick a higher one.";
+  const por=fmt(c.portions);
+  $("costLines").innerHTML=[
+    [`Ingredients<small>${money(c.ing)} per batch${d.extra?` + ${d.extra}% extras`:""}, ÷ ${por} servings</small>`,pIng],
+    [`Your pay<small>${fmt(d.hours||0)} hrs × ${money(d.rate||0,0)}, ÷ ${por} servings</small>`,pTime],
+    ...(pPack>0?[[`Packaging`,pPack]]:[]),
+    ...(pFee>0?[[`Card or app fees<small>${d.fees}% of the price</small>`,pFee]]:[]),
+    [`Total cost`,pCost,"t"]].map(([l,v,k])=>`<div class="cl ${k||""}"><span>${l}</span><b>${money(v)}</b></div>`).join("");
+  // order
+  const sizes=[c.portions,c.portions*2,c.portions*3,c.portions*6].map(x=>Math.round(x));
+  $("sizes").innerHTML=[...new Set(sizes)].map(x=>`<button type="button" data-q="${x}" aria-pressed="${x===q}">${x}</button>`).join("");
+  const spend=o.batches*(c.ing*(1+(d.extra||0)/100)+(d.pkg||0)*c.portions), fee=o.rev*c.fees, pay=o.hrs*(d.rate||0), home=o.rev-spend-fee;
+  $("ordLines").innerHTML=[[`Customer pays${d.disc?`<small>after ${d.disc}% discount</small>`:""}`,money(o.rev,0)],[`Ingredients and packaging`,"−"+money(spend,0)],...(fee>0.5?[[`Card or app fees`,"−"+money(fee,0)]]:[])]
+    .map(([l,v])=>`<div class="cl"><span>${l}</span><b>${v}</b></div>`).join("");
+  $("oHome").textContent=money(home,0); $("homeBox").classList.toggle("neg",home<0);
+  $("oHomeNote").textContent=o.hrs>0?`${money(pay,0)} pay for ${fmt(o.hrs)} hrs of work + ${money(home-pay,0)} profit. About ${money(home/o.hrs,0)} an hour.`:"";
+  $("fullNote").textContent=d.full&&q>0?`That's ${o.batches} ${o.batches===1?"batch":"batches"} (${fmt(o.made)} servings)`+(o.made-q>0.01?`, ${fmt(o.made-q)} left over.`:"."):"";
+  $("liveP").textContent=money(c.price);
+  try{localStorage.setItem("dishpricer.v2",JSON.stringify(S))}catch(e){}
+}
+
+/* ---------- events ---------- */
+document.addEventListener("input",e=>{
+  const t=e.target,d=cur();
+  if(t.id==="name"){d.name=t.value;d.example=false;$("ex").hidden=true;const o=$("dishSel").selectedOptions[0];if(o)o.textContent=(d.name||"New dish")+(d.sample?" (example)":"");update();return}
+  if(t.dataset.k){
+    const k=t.dataset.k,v=num(t.value);
+    if(k==="custom") d.custom=v>0?v:null; else d[k]=v===null?0:v;
+    if(k==="portions"&&!(d.portions>0)) d.portions=1;
+    update();return}
+  const row=t.closest(".ing"); if(!row)return;
+  const i=d.ings.find(x=>x.id===row.dataset.id); if(!i)return;
+  const f=t.dataset.f;
+  if(f==="name") i.name=t.value;
+  else if(f==="bu"||f==="uu"){ i[f]=t.value; const id=row.dataset.id; row.outerHTML=ingHTML(i); document.querySelector(`.ing[data-id="${id}"] [data-f="${f}"]`)?.focus(); }
+  else i[f]=num(t.value);
+  update();
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="full"){cur().full=e.target.checked;update()}
+  if(e.target.id==="dishSel"){openId=null;
+    if(e.target.value==="__example"){const ex=sample().dishes[0];ex.id="d"+Date.now();S.dishes.unshift(ex);S.active=ex.id;S.step=0}
+    else S.active=e.target.value;
+    renderAll()}
+});
+function closeEd(){const d=cur();d.ings=d.ings.filter(x=>!(x.id===openId&&isBlank(x)));openId=null}
+function go(k){closeEd();renderIngs();S.step=Math.max(0,Math.min(3,k));renderSteps();update();window.scrollTo({top:0})}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,tr.pick"); if(!t)return;
+  if(t.dataset.m){cur().margin=+t.dataset.m;cur().custom=null;$("custom").value="";update();return}
+  if(t.dataset.q&&t.closest("#sizes")){cur().qty=+t.dataset.q;$("qty").value=cur().qty;update();return}
+  const d=cur();
+  if(t.dataset.step!==undefined){go(+t.dataset.step);return}
+  if(t.id==="next"){go(S.step+1);return}
+  if(t.id==="back"||t.id==="back2"){go(S.step-1);return}
+  if(t.id==="newDish"){openId=null;const n=blankDish(d.rate);S.dishes.push(n);S.active=n.id;S.step=0;renderAll();$("name").focus();return}
+  if(t.id==="startOwn"){openId=null;const n=blankDish(d.rate);S.dishes.push(n);S.active=n.id;S.step=0;renderAll();$("name").focus();return}
+  if(t.dataset.rm){d.ings=d.ings.filter(x=>x.id!==t.dataset.rm);openId=null;renderIngs();update();return}
+  if(t.dataset.open){closeEd();openId=t.dataset.open;renderIngs();$("ings").querySelector(".ing")?.scrollIntoView({block:"nearest"});return}
+  if(t.dataset.done!==undefined){closeEd();renderIngs();update();return}
+  if(t.id==="addIng"){closeEd();const n=blankIng();d.ings.push(n);openId=n.id;renderIngs();$("ings").querySelector(".nm")?.focus();return}
+  if(t.classList.contains("pick")){d.qty=Math.round(parseFloat(t.dataset.q)*100)/100;$("qty").value=d.qty;update();return}
+  if(t.id==="del"){
+    const idx=S.dishes.findIndex(x=>x.id===d.id);
+    S.dishes.splice(idx,1); let filler=null;
+    if(!S.dishes.length){filler=blankDish(d.rate);S.dishes.push(filler)}
+    S.active=S.dishes[Math.min(idx,S.dishes.length-1)].id; S.step=0; openId=null;
+    lastDel={dish:d,idx,filler};
+    $("undoTxt").textContent=`Deleted "${d.name||"New dish"}"`; $("undo").hidden=false;
+    clearTimeout(undoT); undoT=setTimeout(()=>{$("undo").hidden=true;lastDel=null},8000);
+    renderAll();return}
+  if(t.id==="undoBtn"&&lastDel){
+    const {dish,idx,filler}=lastDel;
+    if(filler){const f=S.dishes.find(x=>x.id===filler.id);if(f&&!f.name&&!f.ings.length)S.dishes=S.dishes.filter(x=>x.id!==filler.id)}
+    S.dishes.splice(Math.min(idx,S.dishes.length),0,dish); S.active=dish.id; lastDel=null;
+    $("undo").hidden=true; clearTimeout(undoT); renderAll();return}
+});
+
+/* ---------- boot ---------- */
+function start(d){
+  let st=d&&d.state;
+  if(!st){try{st=JSON.parse(localStorage.getItem("dishpricer.v2")||"null")}catch(e){}}
+  S=(st&&st.dishes&&st.dishes.length)?st:sample();
+  if(!(S.step>=0&&S.step<=3))S.step=0;
+  if(!S.dishes.some(x=>x.id===S.active))S.active=S.dishes[0].id;
+  for(const x of S.dishes){x.ings=x.ings.filter(i=>!isBlank(i));if(x.example)x.sample=true;if(![20,30,40].includes(x.margin))x.margin=30}
+  renderAll();
+  window.claude?.hot?.snapshot(()=>({state:S}));
+}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start();
+</script>
+</body>
+</html>
